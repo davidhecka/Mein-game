@@ -4,8 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>3D-Flug zum Flughafen</title>
+
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
@@ -28,10 +31,11 @@
 
     #meldung {
       position: fixed;
-      z-index: 2;
+      z-index: 5;
       inset: 0;
       display: none;
       place-content: center;
+      padding: 20px;
       text-align: center;
       background: #102333bb;
       color: white;
@@ -48,7 +52,57 @@
       cursor: pointer;
     }
 
-    canvas { display: block; }
+    #wheel {
+      position: fixed;
+      z-index: 3;
+      right: 24px;
+      bottom: 24px;
+      width: 110px;
+      height: 110px;
+      border: 12px solid #263746;
+      border-radius: 50%;
+      background: #ffffffaa;
+      touch-action: none;
+      user-select: none;
+      cursor: grab;
+    }
+
+    .wheel-spoke {
+      position: absolute;
+      top: 37px;
+      left: 0;
+      width: 86px;
+      height: 12px;
+      border-radius: 8px;
+      background: #263746;
+    }
+
+    .wheel-center {
+      position: absolute;
+      top: 25px;
+      left: 25px;
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #f2b544;
+    }
+
+    #wheel-label {
+      position: fixed;
+      z-index: 3;
+      right: 18px;
+      bottom: 138px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: #ffffffdd;
+      font-size: 13px;
+    }
+
+    canvas {
+      display: block;
+    }
   </style>
 
   <script type="importmap">
@@ -63,7 +117,13 @@
   <div id="anzeige">
     <strong>3D-Flug zum Flughafen ✈️</strong><br>
     Spielgeld: <span id="geld">0</span> €<br>
-    Steuerung: ← → oder A / D
+    Tastatur: ← → oder A / D
+  </div>
+
+  <div id="wheel-label">Lenkrad ziehen</div>
+  <div id="wheel" aria-label="Flugzeug steuern">
+    <div class="wheel-spoke"></div>
+    <div class="wheel-center">✈</div>
   </div>
 
   <div id="meldung">
@@ -76,12 +136,16 @@
   <script type="module">
     import * as THREE from "three";
 
+    // Szene und Kamera
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xb9e4f5);
-    scene.fog = new THREE.Fog(0xb9e4f5, 35, 120);
+    scene.fog = new THREE.Fog(0xb9e4f5, 40, 125);
 
     const camera = new THREE.PerspectiveCamera(
-      60, window.innerWidth / window.innerHeight, 0.1, 180
+      60,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      180
     );
     camera.position.set(0, 8, 15);
     camera.lookAt(0, 1, -12);
@@ -91,7 +155,9 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
+    // Beleuchtung
     scene.add(new THREE.HemisphereLight(0xffffff, 0x557755, 2));
+
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(-5, 12, 8);
     scene.add(sun);
@@ -99,66 +165,68 @@
     const material = (color) =>
       new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
 
-    const grassMat = material(0x62a95e);
-    const runwayMat = material(0x424b55);
-    const whiteMat = material(0xffffff);
-
-    // Boden und Landebahn
+    // Boden
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(200, 200),
-      grassMat
+      material(0x62a95e)
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.15;
     scene.add(ground);
 
+    // Landebahn
     const runway = new THREE.Mesh(
       new THREE.BoxGeometry(8, 0.12, 115),
-      runwayMat
+      material(0x424b55)
     );
     runway.position.set(0, -0.05, -38);
     scene.add(runway);
 
+    // Markierungen auf der Landebahn
     for (let z = 15; z > -90; z -= 9) {
       const stripe = new THREE.Mesh(
         new THREE.BoxGeometry(0.22, 0.02, 4),
-        whiteMat
+        material(0xffffff)
       );
       stripe.position.set(0, 0.02, z);
       scene.add(stripe);
     }
 
-    // Einfaches Flugzeug aus 3D-Grundformen
+    // Flugzeug
     const plane = new THREE.Group();
     const bodyMat = material(0xf5f5f5);
     const wingMat = material(0x176b87);
     const darkMat = material(0x34495e);
 
     const fuselage = new THREE.Mesh(
-      new THREE.BoxGeometry(0.7, 0.65, 3.1), bodyMat
+      new THREE.BoxGeometry(0.7, 0.65, 3.1),
+      bodyMat
     );
     plane.add(fuselage);
 
     const wings = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 0.18, 0.8), wingMat
+      new THREE.BoxGeometry(4.4, 0.18, 0.8),
+      wingMat
     );
     plane.add(wings);
 
     const tail = new THREE.Mesh(
-      new THREE.BoxGeometry(1.7, 0.15, 0.55), wingMat
+      new THREE.BoxGeometry(1.7, 0.15, 0.55),
+      wingMat
     );
     tail.position.z = 1.15;
     plane.add(tail);
 
     const cockpit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.48, 0.42, 0.7), darkMat
+      new THREE.BoxGeometry(0.48, 0.42, 0.7),
+      darkMat
     );
     cockpit.position.set(0, 0.48, -0.45);
     plane.add(cockpit);
 
-    // Propeller
     const propeller = new THREE.Mesh(
-      new THREE.BoxGeometry(1.25, 0.12, 0.12), darkMat
+      new THREE.BoxGeometry(1.25, 0.12, 0.12),
+      darkMat
     );
     propeller.position.z = -1.65;
     plane.add(propeller);
@@ -166,30 +234,30 @@
     plane.position.set(0, 1.3, 7);
     scene.add(plane);
 
-    // Figuren als Hindernisse
+    // Hindernisse als einfache 3D-Figuren
     const obstacles = [];
 
     function figur(z, x) {
       const group = new THREE.Group();
-      const shirt = material(0xe97742);
-      const skin = material(0xf2c49b);
-      const legs = material(0x334e68);
 
       const torso = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55, 0.8, 0.35), shirt
+        new THREE.BoxGeometry(0.55, 0.8, 0.35),
+        material(0xe97742)
       );
       torso.position.y = 0.95;
       group.add(torso);
 
       const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.23, 12, 10), skin
+        new THREE.SphereGeometry(0.23, 12, 10),
+        material(0xf2c49b)
       );
       head.position.y = 1.55;
       group.add(head);
 
       for (const side of [-1, 1]) {
         const leg = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, 0.65, 0.2), legs
+          new THREE.BoxGeometry(0.18, 0.65, 0.2),
+          material(0x334e68)
         );
         leg.position.set(side * 0.16, 0.32, 0);
         group.add(leg);
@@ -201,37 +269,130 @@
     }
 
     [
-      [-8, -2], [-17, 2], [-26, 0], [-35, 2],
-      [-44, -2], [-53, 1], [-62, -1]
+      [-8, -2],
+      [-17, 2],
+      [-26, 0],
+      [-35, 2],
+      [-44, -2],
+      [-53, 1],
+      [-62, -1]
     ].forEach(([z, x]) => figur(z, x));
 
-    // Flughafen am Ende
-    const terminal = new THREE.Mesh(
-      new THREE.BoxGeometry(13, 4, 5),
-      material(0xf1d28a)
-    );
-    terminal.position.set(0, 2, -83);
-    scene.add(terminal);
+    // Flughafen: Terminal, Glasfront, Tower, Hangar und Beschilderung
+    const airport = new THREE.Group();
+    scene.add(airport);
 
-    const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(14, 0.6, 6),
-      material(0x4d8191)
-    );
-    roof.position.set(0, 4.3, -83);
-    scene.add(roof);
+    function box(parent, width, height, depth, color, x, y, z) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(width, height, depth),
+        material(color)
+      );
+      mesh.position.set(x, y, z);
+      parent.add(mesh);
+      return mesh;
+    }
 
+    // Hauptterminal
+    box(airport, 15, 4, 6, 0xe8ddc7, 0, 2, -83);
+    box(airport, 15.5, 0.45, 6.5, 0x37778c, 0, 4.2, -83);
+
+    // Fensterfront
+    for (let x = -6; x <= 6; x += 2) {
+      box(airport, 1.25, 1.8, 0.12, 0x79c6d6, x, 2.3, -79.92);
+    }
+
+    // Eingangstür
+    box(airport, 1.4, 2.4, 0.15, 0x31566a, 0, 1.4, -79.85);
+
+    // Kontrollturm seitlich am Terminal
+    box(airport, 2.2, 6, 2.2, 0xc8d4d8, 9, 3, -84);
+    box(airport, 3.4, 1.4, 3.4, 0x5ca4b1, 9, 6.7, -84);
+    box(airport, 3.7, 0.35, 3.7, 0x34495e, 9, 7.55, -84);
+
+    // Kleine Turmfenster
+    for (let x = 8.35; x <= 9.65; x += 0.65) {
+      box(airport, 0.4, 0.75, 0.08, 0xd8f5ff, x, 6.75, -82.26);
+    }
+
+    // Hangar
+    box(airport, 7, 3.6, 5, 0xbcc9ca, -11, 1.8, -85);
+    box(airport, 7.2, 0.4, 5.2, 0x8b4c32, -11, 3.8, -85);
+    box(airport, 4.4, 2.7, 0.12, 0x72838a, -11, 1.45, -82.43);
+
+    // Flughafenschild
+    box(airport, 5.5, 0.9, 0.25, 0x176b87, 0, 5.1, -79.7);
+
+    // Lampen entlang der Zufahrt
+    for (const z of [-74, -79, -84, -89]) {
+      for (const x of [-6, 6]) {
+        const pole = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.08, 0.12, 2.4, 8),
+          material(0x45515a)
+        );
+        pole.position.set(x, 1.2, z);
+        airport.add(pole);
+
+        const lamp = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 10, 8),
+          material(0xfff1a8)
+        );
+        lamp.position.set(x, 2.5, z);
+        airport.add(lamp);
+      }
+    }
+
+    // Steuerung: Tastatur und virtuelles Lenkrad
     const keys = {};
+    const wheel = document.querySelector("#wheel");
+    let steer = 0;
     let gameOver = false;
-    let distance = 0;
     let money = 0;
 
     document.addEventListener("keydown", (event) => {
       keys[event.key.toLowerCase()] = true;
+
+      if (
+        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
+      ) {
+        event.preventDefault();
+      }
     });
 
     document.addEventListener("keyup", (event) => {
       keys[event.key.toLowerCase()] = false;
     });
+
+    function setSteer(event) {
+      const rect = wheel.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+
+      steer = THREE.MathUtils.clamp(
+        (event.clientX - centerX) / 35,
+        -1,
+        1
+      );
+
+      wheel.style.transform = `rotate(${steer * 90}deg)`;
+    }
+
+    wheel.addEventListener("pointerdown", (event) => {
+      wheel.setPointerCapture(event.pointerId);
+      setSteer(event);
+    });
+
+    wheel.addEventListener("pointermove", (event) => {
+      if (wheel.hasPointerCapture(event.pointerId)) {
+        setSteer(event);
+      }
+    });
+
+    function releaseWheel() {
+      steer = 0;
+      wheel.style.transform = "rotate(0deg)";
+    }
+
+    wheel.addEventListener("pointerup", releaseWheel);
+    wheel.addEventListener("pointercancel", releaseWheel);
 
     function ende(text) {
       gameOver = true;
@@ -243,41 +404,55 @@
       location.reload();
     });
 
+    // Spielschleife
     function animate() {
       requestAnimationFrame(animate);
 
       if (!gameOver) {
-        if (keys["arrowleft"] || keys["a"]) plane.position.x -= 0.12;
-        if (keys["arrowright"] || keys["d"]) plane.position.x += 0.12;
+        const keyboardSteer =
+          (keys["arrowright"] || keys["d"] ? 1 : 0) -
+          (keys["arrowleft"] || keys["a"] ? 1 : 0);
 
-        plane.position.x = THREE.MathUtils.clamp(plane.position.x, -3.1, 3.1);
+        const direction = steer !== 0 ? steer : keyboardSteer;
+
+        plane.position.x += direction * 0.12;
+        plane.position.x = THREE.MathUtils.clamp(
+          plane.position.x,
+          -3.1,
+          3.1
+        );
+
         plane.position.z -= 0.12;
-        distance += 0.12;
-
-        // Leichtes Kippen beim Steuern
-        plane.rotation.z = keys["arrowleft"] || keys["a"] ? 0.16
-          : keys["arrowright"] || keys["d"] ? -0.16 : 0;
-
+        plane.rotation.z = -direction * 0.16;
         propeller.rotation.z += 0.45;
 
+        // Kollision mit Figuren
         for (const person of obstacles) {
           const nearZ = Math.abs(plane.position.z - person.position.z) < 1.3;
           const nearX = Math.abs(plane.position.x - person.position.x) < 0.8;
+
           if (nearZ && nearX) {
             ende("Du bist einer Figur zu nahe gekommen!");
+            break;
           }
         }
 
-        if (plane.position.z < -78) {
+        // Flughafen erreicht
+        if (!gameOver && plane.position.z < -78) {
           money += 500;
           document.querySelector("#geld").textContent = money;
           ende("Geschafft! Du hast 500 € Spielgeld verdient! ✈️");
         }
 
         // Kamera folgt dem Flugzeug
-        camera.position.x += (plane.position.x * 0.35 - camera.position.x) * 0.04;
+        camera.position.x +=
+          (plane.position.x * 0.35 - camera.position.x) * 0.04;
         camera.position.z = plane.position.z + 14;
-        camera.lookAt(plane.position.x * 0.3, 0.5, plane.position.z - 12);
+        camera.lookAt(
+          plane.position.x * 0.3,
+          0.5,
+          plane.position.z - 12
+        );
       }
 
       renderer.render(scene, camera);
@@ -285,6 +460,7 @@
 
     animate();
 
+    // Fenstergröße anpassen
     window.addEventListener("resize", () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
