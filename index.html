@@ -3,177 +3,293 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Flug zum Flughafen</title>
+  <title>3D-Flug zum Flughafen</title>
   <style>
+    * { box-sizing: border-box; }
+
     body {
       margin: 0;
-      background: #dff4ff;
+      overflow: hidden;
+      background: #b9e4f5;
       color: #17324d;
       font-family: Arial, sans-serif;
-      text-align: center;
     }
 
-    h1 { margin: 16px 0 6px; }
-    p { margin: 6px 12px 12px; }
-
-    canvas {
-      display: block;
-      margin: 0 auto;
-      max-width: 96vw;
-      border: 3px solid #17324d;
+    #anzeige {
+      position: fixed;
+      z-index: 2;
+      top: 14px;
+      left: 14px;
+      padding: 12px 16px;
       border-radius: 10px;
-      background: #a8ddf5;
+      background: #ffffffdd;
+      line-height: 1.6;
     }
 
-    button {
-      margin: 12px;
+    #meldung {
+      position: fixed;
+      z-index: 2;
+      inset: 0;
+      display: none;
+      place-content: center;
+      text-align: center;
+      background: #102333bb;
+      color: white;
+      font-size: 1.5rem;
+    }
+
+    #meldung button {
+      margin: 14px auto;
       padding: 10px 18px;
       border: 0;
       border-radius: 8px;
-      background: #176b87;
-      color: white;
+      background: #f2b544;
       font-size: 1rem;
       cursor: pointer;
     }
+
+    canvas { display: block; }
   </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
-  <h1>Flug zum Flughafen ✈️</h1>
-  <p>Weiche den Personen aus und erreiche den Flughafen. Steuerung: Pfeiltasten oder WASD.</p>
-  <canvas id="spiel" width="800" height="450"></canvas>
-  <button id="neustart">Neues Spiel</button>
+  <div id="anzeige">
+    <strong>3D-Flug zum Flughafen ✈️</strong><br>
+    Spielgeld: <span id="geld">0</span> €<br>
+    Steuerung: ← → oder A / D
+  </div>
 
-  <script>
-    const canvas = document.querySelector("#spiel");
-    const ctx = canvas.getContext("2d");
+  <div id="meldung">
+    <div>
+      <div id="meldungText"></div>
+      <button id="neustart">Neues Spiel</button>
+    </div>
+  </div>
 
-    const plane = { x: 70, y: 210, size: 24, speed: 4 };
+  <script type="module">
+    import * as THREE from "three";
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xb9e4f5);
+    scene.fog = new THREE.Fog(0xb9e4f5, 35, 120);
+
+    const camera = new THREE.PerspectiveCamera(
+      60, window.innerWidth / window.innerHeight, 0.1, 180
+    );
+    camera.position.set(0, 8, 15);
+    camera.lookAt(0, 1, -12);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    document.body.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x557755, 2));
+    const sun = new THREE.DirectionalLight(0xffffff, 2);
+    sun.position.set(-5, 12, 8);
+    scene.add(sun);
+
+    const material = (color) =>
+      new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
+
+    const grassMat = material(0x62a95e);
+    const runwayMat = material(0x424b55);
+    const whiteMat = material(0xffffff);
+
+    // Boden und Landebahn
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(200, 200),
+      grassMat
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.15;
+    scene.add(ground);
+
+    const runway = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 0.12, 115),
+      runwayMat
+    );
+    runway.position.set(0, -0.05, -38);
+    scene.add(runway);
+
+    for (let z = 15; z > -90; z -= 9) {
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, 0.02, 4),
+        whiteMat
+      );
+      stripe.position.set(0, 0.02, z);
+      scene.add(stripe);
+    }
+
+    // Einfaches Flugzeug aus 3D-Grundformen
+    const plane = new THREE.Group();
+    const bodyMat = material(0xf5f5f5);
+    const wingMat = material(0x176b87);
+    const darkMat = material(0x34495e);
+
+    const fuselage = new THREE.Mesh(
+      new THREE.BoxGeometry(0.7, 0.65, 3.1), bodyMat
+    );
+    plane.add(fuselage);
+
+    const wings = new THREE.Mesh(
+      new THREE.BoxGeometry(4.4, 0.18, 0.8), wingMat
+    );
+    plane.add(wings);
+
+    const tail = new THREE.Mesh(
+      new THREE.BoxGeometry(1.7, 0.15, 0.55), wingMat
+    );
+    tail.position.z = 1.15;
+    plane.add(tail);
+
+    const cockpit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.42, 0.7), darkMat
+    );
+    cockpit.position.set(0, 0.48, -0.45);
+    plane.add(cockpit);
+
+    // Propeller
+    const propeller = new THREE.Mesh(
+      new THREE.BoxGeometry(1.25, 0.12, 0.12), darkMat
+    );
+    propeller.position.z = -1.65;
+    plane.add(propeller);
+
+    plane.position.set(0, 1.3, 7);
+    scene.add(plane);
+
+    // Figuren als Hindernisse
+    const obstacles = [];
+
+    function figur(z, x) {
+      const group = new THREE.Group();
+      const shirt = material(0xe97742);
+      const skin = material(0xf2c49b);
+      const legs = material(0x334e68);
+
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.8, 0.35), shirt
+      );
+      torso.position.y = 0.95;
+      group.add(torso);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.23, 12, 10), skin
+      );
+      head.position.y = 1.55;
+      group.add(head);
+
+      for (const side of [-1, 1]) {
+        const leg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.65, 0.2), legs
+        );
+        leg.position.set(side * 0.16, 0.32, 0);
+        group.add(leg);
+      }
+
+      group.position.set(x, 0, z);
+      scene.add(group);
+      obstacles.push(group);
+    }
+
+    [
+      [-8, -2], [-17, 2], [-26, 0], [-35, 2],
+      [-44, -2], [-53, 1], [-62, -1]
+    ].forEach(([z, x]) => figur(z, x));
+
+    // Flughafen am Ende
+    const terminal = new THREE.Mesh(
+      new THREE.BoxGeometry(13, 4, 5),
+      material(0xf1d28a)
+    );
+    terminal.position.set(0, 2, -83);
+    scene.add(terminal);
+
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(14, 0.6, 6),
+      material(0x4d8191)
+    );
+    roof.position.set(0, 4.3, -83);
+    scene.add(roof);
+
     const keys = {};
-    let people = [];
-    let money = 0;
     let gameOver = false;
-    let won = false;
-    let frame = 0;
+    let distance = 0;
+    let money = 0;
 
-    function neuesSpiel() {
-      plane.x = 70;
-      plane.y = 210;
-      people = [];
-      money = 0;
-      frame = 0;
-      gameOver = false;
-      won = false;
-      zeichnen();
-    }
-
-    document.addEventListener("keydown", e => {
-      keys[e.key.toLowerCase()] = true;
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
-        e.preventDefault();
-      }
+    document.addEventListener("keydown", (event) => {
+      keys[event.key.toLowerCase()] = true;
     });
 
-    document.addEventListener("keyup", e => {
-      keys[e.key.toLowerCase()] = false;
+    document.addEventListener("keyup", (event) => {
+      keys[event.key.toLowerCase()] = false;
     });
 
-    document.querySelector("#neustart").addEventListener("click", neuesSpiel);
-
-    function zeichnen() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Wolken
-      ctx.fillStyle = "rgba(255,255,255,0.8)";
-      [[150, 75], [360, 130], [570, 65]].forEach(([x, y]) => {
-        ctx.beginPath();
-        ctx.arc(x, y, 24, 0, Math.PI * 2);
-        ctx.arc(x + 25, y - 8, 30, 0, Math.PI * 2);
-        ctx.arc(x + 52, y, 22, 0, Math.PI * 2);
-        ctx.fill();
-      });
-
-      // Zielflughafen
-      ctx.fillStyle = "#4b9b63";
-      ctx.fillRect(690, 0, 110, 450);
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(735, 35, 8, 380);
-      for (let y = 45; y < 410; y += 55) {
-        ctx.fillRect(728, y, 22, 28);
-      }
-      ctx.fillStyle = "#17324d";
-      ctx.font = "16px Arial";
-      ctx.fillText("FLUGHAFEN", 696, 25);
-
-      // Personen als harmlose Hindernisse
-      for (const person of people) {
-        ctx.font = "26px Arial";
-        ctx.fillText("🧍", person.x, person.y);
-      }
-
-      // Flugzeug
-      ctx.font = "34px Arial";
-      ctx.fillText("✈️", plane.x - 10, plane.y + 11);
-
-      // Anzeige
-      ctx.fillStyle = "#17324d";
-      ctx.font = "bold 20px Arial";
-      ctx.fillText("Spielgeld: " + money + " €", 18, 30);
-
-      if (gameOver || won) {
-        ctx.fillStyle = "rgba(15, 35, 50, 0.78)";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "white";
-        ctx.textAlign = "center";
-        ctx.font = "bold 36px Arial";
-        ctx.fillText(won ? "Geschafft! ✈️" : "Ups! Versuch es nochmal.", 400, 205);
-        ctx.font = "22px Arial";
-        ctx.fillText(won ? "Du bekommst 500 € Spielgeld!" : "Drücke „Neues Spiel“ zum Neustarten.", 400, 245);
-        ctx.textAlign = "left";
-      }
+    function ende(text) {
+      gameOver = true;
+      document.querySelector("#meldungText").textContent = text;
+      document.querySelector("#meldung").style.display = "grid";
     }
 
-    function spielSchritt() {
-      if (gameOver || won) return;
+    document.querySelector("#neustart").addEventListener("click", () => {
+      location.reload();
+    });
 
-      if (keys["arrowup"] || keys["w"]) plane.y -= plane.speed;
-      if (keys["arrowdown"] || keys["s"]) plane.y += plane.speed;
-      if (keys["arrowleft"] || keys["a"]) plane.x -= plane.speed;
-      if (keys["arrowright"] || keys["d"]) plane.x += plane.speed;
+    function animate() {
+      requestAnimationFrame(animate);
 
-      plane.x = Math.max(0, Math.min(canvas.width - 30, plane.x));
-      plane.y = Math.max(35, Math.min(canvas.height - 10, plane.y));
+      if (!gameOver) {
+        if (keys["arrowleft"] || keys["a"]) plane.position.x -= 0.12;
+        if (keys["arrowright"] || keys["d"]) plane.position.x += 0.12;
 
-      frame++;
-      if (frame % 55 === 0) {
-        people.push({
-          x: 180 + Math.random() * 460,
-          y: 55 + Math.random() * 340
-        });
+        plane.position.x = THREE.MathUtils.clamp(plane.position.x, -3.1, 3.1);
+        plane.position.z -= 0.12;
+        distance += 0.12;
+
+        // Leichtes Kippen beim Steuern
+        plane.rotation.z = keys["arrowleft"] || keys["a"] ? 0.16
+          : keys["arrowright"] || keys["d"] ? -0.16 : 0;
+
+        propeller.rotation.z += 0.45;
+
+        for (const person of obstacles) {
+          const nearZ = Math.abs(plane.position.z - person.position.z) < 1.3;
+          const nearX = Math.abs(plane.position.x - person.position.x) < 0.8;
+          if (nearZ && nearX) {
+            ende("Du bist einer Figur zu nahe gekommen!");
+          }
+        }
+
+        if (plane.position.z < -78) {
+          money += 500;
+          document.querySelector("#geld").textContent = money;
+          ende("Geschafft! Du hast 500 € Spielgeld verdient! ✈️");
+        }
+
+        // Kamera folgt dem Flugzeug
+        camera.position.x += (plane.position.x * 0.35 - camera.position.x) * 0.04;
+        camera.position.z = plane.position.z + 14;
+        camera.lookAt(plane.position.x * 0.3, 0.5, plane.position.z - 12);
       }
 
-      for (const person of people) {
-        const dx = plane.x + 8 - person.x;
-        const dy = plane.y - person.y;
-        if (Math.hypot(dx, dy) < 28) gameOver = true;
-      }
-
-      people = people.filter(person => person.x > 0);
-
-      if (plane.x > 680) {
-        won = true;
-        money += 500;
-      }
-
-      zeichnen();
-      requestAnimationFrame(spielSchritt);
+      renderer.render(scene, camera);
     }
 
-    function starten() {
-      zeichnen();
-      requestAnimationFrame(spielSchritt);
-    }
+    animate();
 
-    starten();
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
   </script>
 </body>
 </html>
