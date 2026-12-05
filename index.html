@@ -3,17 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>3D-Flug zum Flughafen</title>
+  <title>Einfacher Flugsimulator</title>
 
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
       overflow: hidden;
-      background: #b9e4f5;
+      background: #9bd5f2;
       color: #17324d;
       font-family: Arial, sans-serif;
     }
@@ -29,30 +27,29 @@
       line-height: 1.6;
     }
 
-    #meldung {
+    #steuerung {
       position: fixed;
-      z-index: 5;
-      inset: 0;
-      display: none;
-      place-content: center;
-      padding: 20px;
-      text-align: center;
-      background: #102333bb;
-      color: white;
-      font-size: 1.5rem;
+      z-index: 2;
+      left: 14px;
+      bottom: 14px;
+      width: min(330px, calc(100vw - 28px));
+      padding: 14px;
+      border-radius: 10px;
+      background: #ffffffdd;
     }
 
-    #meldung button {
-      margin: 14px auto;
-      padding: 10px 18px;
-      border: 0;
-      border-radius: 8px;
-      background: #f2b544;
-      font-size: 1rem;
-      cursor: pointer;
+    #steuerung label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: bold;
     }
 
-    #wheel {
+    #schub {
+      width: 100%;
+      accent-color: #176b87;
+    }
+
+    #lenkrad {
       position: fixed;
       z-index: 3;
       right: 24px;
@@ -67,7 +64,7 @@
       cursor: grab;
     }
 
-    .wheel-spoke {
+    #speiche {
       position: absolute;
       top: 37px;
       left: 0;
@@ -77,7 +74,7 @@
       background: #263746;
     }
 
-    .wheel-center {
+    #lenkradMitte {
       position: absolute;
       top: 25px;
       left: 25px;
@@ -89,7 +86,7 @@
       background: #f2b544;
     }
 
-    #wheel-label {
+    #lenkradHinweis {
       position: fixed;
       z-index: 3;
       right: 18px;
@@ -100,9 +97,7 @@
       font-size: 13px;
     }
 
-    canvas {
-      display: block;
-    }
+    canvas { display: block; }
   </style>
 
   <script type="importmap">
@@ -115,352 +110,262 @@
 </head>
 <body>
   <div id="anzeige">
-    <strong>3D-Flug zum Flughafen ✈️</strong><br>
-    Spielgeld: <span id="geld">0</span> €<br>
-    Tastatur: ← → oder A / D
+    <strong>Einfacher Flugsimulator ✈️</strong><br>
+    Geschwindigkeit: <span id="speed">0</span> km/h<br>
+    Höhe: <span id="altitude">0</span> m<br>
+    Position: <span id="position">0, 0</span> km
   </div>
 
-  <div id="wheel-label">Lenkrad ziehen</div>
-  <div id="wheel" aria-label="Flugzeug steuern">
-    <div class="wheel-spoke"></div>
-    <div class="wheel-center">✈</div>
+  <div id="steuerung">
+    <label for="schub">
+      Schub: <span id="schubWert">50</span> %
+    </label>
+    <input id="schub" type="range" min="0" max="100" value="50">
+    <div>W / S: steigen / sinken · A / D: drehen</div>
   </div>
 
-  <div id="meldung">
-    <div>
-      <div id="meldungText"></div>
-      <button id="neustart">Neues Spiel</button>
-    </div>
+  <div id="lenkradHinweis">Lenkrad drehen</div>
+  <div id="lenkrad">
+    <div id="speiche"></div>
+    <div id="lenkradMitte">✈</div>
   </div>
 
   <script type="module">
     import * as THREE from "three";
 
-    // Szene und Kamera
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xb9e4f5);
-    scene.fog = new THREE.Fog(0xb9e4f5, 40, 125);
+    scene.background = new THREE.Color(0x9bd5f2);
+    scene.fog = new THREE.Fog(0x9bd5f2, 3000, 11000);
 
     const camera = new THREE.PerspectiveCamera(
-      60,
+      65,
       window.innerWidth / window.innerHeight,
       0.1,
-      180
+      20000
     );
-    camera.position.set(0, 8, 15);
-    camera.lookAt(0, 1, -12);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
-    // Beleuchtung
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x557755, 2));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x6a8c68, 2));
 
     const sun = new THREE.DirectionalLight(0xffffff, 2);
-    sun.position.set(-5, 12, 8);
+    sun.position.set(-3000, 5000, 2000);
     scene.add(sun);
 
-    const material = (color) =>
-      new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
+    // Karte: 10 km × 10 km; Three.js-Einheiten werden hier als Meter genutzt.
+    const mapSize = 10000;
 
-    // Boden
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(200, 200),
-      material(0x62a95e)
+      new THREE.PlaneGeometry(mapSize, mapSize),
+      new THREE.MeshStandardMaterial({
+        color: 0x79a96b,
+        roughness: 1
+      })
     );
     ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -0.15;
+    ground.position.y = -1;
     scene.add(ground);
 
-    // Landebahn
-    const runway = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 0.12, 115),
-      material(0x424b55)
+    // Dezentes Raster zur Orientierung
+    const grid = new THREE.GridHelper(mapSize, 20, 0x647d59, 0x8da77e);
+    grid.position.y = 0;
+    scene.add(grid);
+
+    // Kartenbegrenzung
+    const boundary = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(mapSize, 2, mapSize)),
+      new THREE.LineBasicMaterial({ color: 0x34573d })
     );
-    runway.position.set(0, -0.05, -38);
-    scene.add(runway);
+    boundary.position.y = 0;
+    scene.add(boundary);
 
-    // Markierungen auf der Landebahn
-    for (let z = 15; z > -90; z -= 9) {
-      const stripe = new THREE.Mesh(
-        new THREE.BoxGeometry(0.22, 0.02, 4),
-        material(0xffffff)
-      );
-      stripe.position.set(0, 0.02, z);
-      scene.add(stripe);
-    }
-
-    // Flugzeug
+    // Einfaches Flugzeug aus Grundformen
     const plane = new THREE.Group();
-    const bodyMat = material(0xf5f5f5);
-    const wingMat = material(0x176b87);
-    const darkMat = material(0x34495e);
+    const white = new THREE.MeshStandardMaterial({ color: 0xf4f4f4 });
+    const blue = new THREE.MeshStandardMaterial({ color: 0x176b87 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x34495e });
 
     const fuselage = new THREE.Mesh(
-      new THREE.BoxGeometry(0.7, 0.65, 3.1),
-      bodyMat
+      new THREE.BoxGeometry(2.2, 1.5, 12),
+      white
     );
     plane.add(fuselage);
 
     const wings = new THREE.Mesh(
-      new THREE.BoxGeometry(4.4, 0.18, 0.8),
-      wingMat
+      new THREE.BoxGeometry(22, 0.55, 4),
+      blue
     );
     plane.add(wings);
 
     const tail = new THREE.Mesh(
-      new THREE.BoxGeometry(1.7, 0.15, 0.55),
-      wingMat
+      new THREE.BoxGeometry(8, 0.4, 2.5),
+      blue
     );
-    tail.position.z = 1.15;
+    tail.position.z = 4.5;
     plane.add(tail);
 
     const cockpit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.48, 0.42, 0.7),
-      darkMat
+      new THREE.BoxGeometry(1.5, 1.2, 2.5),
+      dark
     );
-    cockpit.position.set(0, 0.48, -0.45);
+    cockpit.position.set(0, 1, -2);
     plane.add(cockpit);
 
+    // Propeller
     const propeller = new THREE.Mesh(
-      new THREE.BoxGeometry(1.25, 0.12, 0.12),
-      darkMat
+      new THREE.BoxGeometry(5, 0.35, 0.35),
+      dark
     );
-    propeller.position.z = -1.65;
+    propeller.position.z = -6.2;
     plane.add(propeller);
 
-    plane.position.set(0, 1.3, 7);
+    // Das Flugzeug schaut in seine lokale -Z-Richtung.
+    plane.position.set(0, 300, 0);
     scene.add(plane);
 
-    // Hindernisse als einfache 3D-Figuren
-    const obstacles = [];
-
-    function figur(z, x) {
-      const group = new THREE.Group();
-
-      const torso = new THREE.Mesh(
-        new THREE.BoxGeometry(0.55, 0.8, 0.35),
-        material(0xe97742)
-      );
-      torso.position.y = 0.95;
-      group.add(torso);
-
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.23, 12, 10),
-        material(0xf2c49b)
-      );
-      head.position.y = 1.55;
-      group.add(head);
-
-      for (const side of [-1, 1]) {
-        const leg = new THREE.Mesh(
-          new THREE.BoxGeometry(0.18, 0.65, 0.2),
-          material(0x334e68)
-        );
-        leg.position.set(side * 0.16, 0.32, 0);
-        group.add(leg);
-      }
-
-      group.position.set(x, 0, z);
-      scene.add(group);
-      obstacles.push(group);
-    }
-
-    [
-      [-8, -2],
-      [-17, 2],
-      [-26, 0],
-      [-35, 2],
-      [-44, -2],
-      [-53, 1],
-      [-62, -1]
-    ].forEach(([z, x]) => figur(z, x));
-
-    // Flughafen: Terminal, Glasfront, Tower, Hangar und Beschilderung
-    const airport = new THREE.Group();
-    scene.add(airport);
-
-    function box(parent, width, height, depth, color, x, y, z) {
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(width, height, depth),
-        material(color)
-      );
-      mesh.position.set(x, y, z);
-      parent.add(mesh);
-      return mesh;
-    }
-
-    // Hauptterminal
-    box(airport, 15, 4, 6, 0xe8ddc7, 0, 2, -83);
-    box(airport, 15.5, 0.45, 6.5, 0x37778c, 0, 4.2, -83);
-
-    // Fensterfront
-    for (let x = -6; x <= 6; x += 2) {
-      box(airport, 1.25, 1.8, 0.12, 0x79c6d6, x, 2.3, -79.92);
-    }
-
-    // Eingangstür
-    box(airport, 1.4, 2.4, 0.15, 0x31566a, 0, 1.4, -79.85);
-
-    // Kontrollturm seitlich am Terminal
-    box(airport, 2.2, 6, 2.2, 0xc8d4d8, 9, 3, -84);
-    box(airport, 3.4, 1.4, 3.4, 0x5ca4b1, 9, 6.7, -84);
-    box(airport, 3.7, 0.35, 3.7, 0x34495e, 9, 7.55, -84);
-
-    // Kleine Turmfenster
-    for (let x = 8.35; x <= 9.65; x += 0.65) {
-      box(airport, 0.4, 0.75, 0.08, 0xd8f5ff, x, 6.75, -82.26);
-    }
-
-    // Hangar
-    box(airport, 7, 3.6, 5, 0xbcc9ca, -11, 1.8, -85);
-    box(airport, 7.2, 0.4, 5.2, 0x8b4c32, -11, 3.8, -85);
-    box(airport, 4.4, 2.7, 0.12, 0x72838a, -11, 1.45, -82.43);
-
-    // Flughafenschild
-    box(airport, 5.5, 0.9, 0.25, 0x176b87, 0, 5.1, -79.7);
-
-    // Lampen entlang der Zufahrt
-    for (const z of [-74, -79, -84, -89]) {
-      for (const x of [-6, 6]) {
-        const pole = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.08, 0.12, 2.4, 8),
-          material(0x45515a)
-        );
-        pole.position.set(x, 1.2, z);
-        airport.add(pole);
-
-        const lamp = new THREE.Mesh(
-          new THREE.SphereGeometry(0.22, 10, 8),
-          material(0xfff1a8)
-        );
-        lamp.position.set(x, 2.5, z);
-        airport.add(lamp);
-      }
-    }
-
-    // Steuerung: Tastatur und virtuelles Lenkrad
     const keys = {};
-    const wheel = document.querySelector("#wheel");
-    let steer = 0;
-    let gameOver = false;
-    let money = 0;
-
-    document.addEventListener("keydown", (event) => {
-      keys[event.key.toLowerCase()] = true;
-
-      if (
-        ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)
-      ) {
-        event.preventDefault();
+    document.addEventListener("keydown", (e) => {
+      keys[e.key.toLowerCase()] = true;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
       }
     });
 
-    document.addEventListener("keyup", (event) => {
-      keys[event.key.toLowerCase()] = false;
+    document.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
     });
 
-    function setSteer(event) {
+    // Schubregler
+    const throttleInput = document.querySelector("#schub");
+    const throttleOutput = document.querySelector("#schubWert");
+
+    throttleInput.addEventListener("input", () => {
+      throttleOutput.textContent = throttleInput.value;
+    });
+
+    // Lenkrad: Ziehen nach links oder rechts
+    const wheel = document.querySelector("#lenkrad");
+    let wheelSteer = 0;
+
+    function updateWheel(event) {
       const rect = wheel.getBoundingClientRect();
       const centerX = rect.left + rect.width / 2;
-
-      steer = THREE.MathUtils.clamp(
-        (event.clientX - centerX) / 35,
-        -1,
-        1
-      );
-
-      wheel.style.transform = `rotate(${steer * 90}deg)`;
+      wheelSteer = THREE.MathUtils.clamp((event.clientX - centerX) / 35, -1, 1);
+      wheel.style.transform = `rotate(${wheelSteer * 90}deg)`;
     }
 
     wheel.addEventListener("pointerdown", (event) => {
       wheel.setPointerCapture(event.pointerId);
-      setSteer(event);
+      updateWheel(event);
     });
 
     wheel.addEventListener("pointermove", (event) => {
-      if (wheel.hasPointerCapture(event.pointerId)) {
-        setSteer(event);
-      }
+      if (wheel.hasPointerCapture(event.pointerId)) updateWheel(event);
     });
 
     function releaseWheel() {
-      steer = 0;
+      wheelSteer = 0;
       wheel.style.transform = "rotate(0deg)";
     }
 
     wheel.addEventListener("pointerup", releaseWheel);
     wheel.addEventListener("pointercancel", releaseWheel);
 
-    function ende(text) {
-      gameOver = true;
-      document.querySelector("#meldungText").textContent = text;
-      document.querySelector("#meldung").style.display = "grid";
-    }
+    // Vereinfachte Flugwerte
+    let speed = 0;       // Meter pro Sekunde
+    let heading = 0;     // Richtung
+    let verticalSpeed = 0;
+    let pitch = 0;
 
-    document.querySelector("#neustart").addEventListener("click", () => {
-      location.reload();
-    });
+    const clock = new THREE.Clock();
 
-    // Spielschleife
     function animate() {
       requestAnimationFrame(animate);
 
-      if (!gameOver) {
-        const keyboardSteer =
-          (keys["arrowright"] || keys["d"] ? 1 : 0) -
-          (keys["arrowleft"] || keys["a"] ? 1 : 0);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const throttle = Number(throttleInput.value) / 100;
 
-        const direction = steer !== 0 ? steer : keyboardSteer;
+      // Schub verändert die Geschwindigkeit.
+      const targetSpeed = 35 + throttle * 165;
+      speed += (targetSpeed - speed) * dt * 0.18;
 
-        plane.position.x += direction * 0.12;
-        plane.position.x = THREE.MathUtils.clamp(
-          plane.position.x,
-          -3.1,
-          3.1
-        );
+      // Lenken: Tastatur oder Bildschirm-Lenkrad
+      const keyboardTurn =
+        (keys["d"] || keys["arrowright"] ? 1 : 0) -
+        (keys["a"] || keys["arrowleft"] ? 1 : 0);
 
-        plane.position.z -= 0.12;
-        plane.rotation.z = -direction * 0.16;
-        propeller.rotation.z += 0.45;
+      const turn = wheelSteer !== 0 ? wheelSteer : keyboardTurn;
+      heading -= turn * dt * 0.65;
 
-        // Kollision mit Figuren
-        for (const person of obstacles) {
-          const nearZ = Math.abs(plane.position.z - person.position.z) < 1.3;
-          const nearX = Math.abs(plane.position.x - person.position.x) < 0.8;
+      // W/S steuert die Nase hoch oder runter.
+      const pitchInput =
+        (keys["w"] || keys["arrowup"] ? 1 : 0) -
+        (keys["s"] || keys["arrowdown"] ? 1 : 0);
 
-          if (nearZ && nearX) {
-            ende("Du bist einer Figur zu nahe gekommen!");
-            break;
-          }
-        }
+      pitch += pitchInput * dt * 0.55;
+      pitch *= 1 - dt * 0.35;
+      pitch = THREE.MathUtils.clamp(pitch, -0.6, 0.6);
 
-        // Flughafen erreicht
-        if (!gameOver && plane.position.z < -78) {
-          money += 500;
-          document.querySelector("#geld").textContent = money;
-          ende("Geschafft! Du hast 500 € Spielgeld verdient! ✈️");
-        }
+      // Einfache Bewegung: Geschwindigkeit und Fluglage bestimmen die Richtung.
+      const forward = new THREE.Vector3(
+        -Math.sin(heading) * Math.cos(pitch),
+        Math.sin(pitch),
+        -Math.cos(heading) * Math.cos(pitch)
+      );
 
-        // Kamera folgt dem Flugzeug
-        camera.position.x +=
-          (plane.position.x * 0.35 - camera.position.x) * 0.04;
-        camera.position.z = plane.position.z + 14;
-        camera.lookAt(
-          plane.position.x * 0.3,
-          0.5,
-          plane.position.z - 12
-        );
+      plane.position.addScaledVector(forward, speed * dt);
+      verticalSpeed = forward.y * speed;
+
+      // Das Flugzeug neigt sich in Kurven und beim Steigen/Sinken.
+      plane.rotation.order = "YXZ";
+      plane.rotation.y = heading;
+      plane.rotation.x = -pitch;
+      plane.rotation.z = -turn * 0.35;
+
+      propeller.rotation.z += 30 * dt * (0.2 + throttle);
+
+      // Höhe nicht unter den Boden sinken lassen.
+      if (plane.position.y < 5) {
+        plane.position.y = 5;
+        pitch = Math.max(0, pitch);
       }
+
+      // Flugzeug bleibt innerhalb der 10×10-km-Karte.
+      const edge = mapSize / 2;
+      plane.position.x = THREE.MathUtils.clamp(plane.position.x, -edge, edge);
+      plane.position.z = THREE.MathUtils.clamp(plane.position.z, -edge, edge);
+
+      // Kamera folgt von hinten und oben.
+      const cameraOffset = new THREE.Vector3(0, 45, 110);
+      cameraOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), heading);
+
+      const desiredCameraPosition = plane.position.clone().add(cameraOffset);
+      camera.position.lerp(desiredCameraPosition, 1 - Math.exp(-3 * dt));
+      camera.lookAt(
+        plane.position.x,
+        plane.position.y + 8,
+        plane.position.z - 60
+      );
+
+      // Anzeigen
+      document.querySelector("#speed").textContent =
+        Math.round(speed * 3.6);
+
+      document.querySelector("#altitude").textContent =
+        Math.round(plane.position.y);
+
+      document.querySelector("#position").textContent =
+        `${(plane.position.x / 1000).toFixed(1)}, ` +
+        `${(plane.position.z / 1000).toFixed(1)}`;
 
       renderer.render(scene, camera);
     }
 
     animate();
 
-    // Fenstergröße anpassen
     window.addEventListener("resize", () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
