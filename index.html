@@ -120,9 +120,7 @@
   </div>
 
   <div id="steuerung">
-    <label for="schub">
-      Schub: <span id="schubWert">50</span> %
-    </label>
+    <label for="schub">Schub: <span id="schubWert">50</span> %</label>
     <input id="schub" type="range" min="0" max="100" value="50">
     <div>A / D: drehen · W / S: steigen / sinken</div>
     <div>Lenkrad: seitlich ziehen und hoch/runter ziehen</div>
@@ -154,40 +152,121 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     document.body.appendChild(renderer.domElement);
 
-    // Licht
+    // Beleuchtung
     scene.add(new THREE.HemisphereLight(0xffffff, 0x6a8c68, 2));
 
     const sun = new THREE.DirectionalLight(0xffffff, 2);
     sun.position.set(-3000, 5000, 2000);
     scene.add(sun);
 
-    const groundMaterial = new THREE.MeshStandardMaterial({
-      color: 0x79a96b,
-      roughness: 1
-    });
+    // Karte: 10 × 10 km
+    const mapSize = 10000;
 
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(10000, 10000),
-      groundMaterial
+      new THREE.PlaneGeometry(mapSize, mapSize),
+      new THREE.MeshStandardMaterial({
+        color: 0x79a96b,
+        roughness: 1
+      })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -1;
     scene.add(ground);
 
-    // Dezentes Raster, 10 × 10 km, zehn Abschnitte pro Seite
-    const grid = new THREE.GridHelper(10000, 10, 0x647d59, 0x8da77e);
+    const grid = new THREE.GridHelper(
+      mapSize,
+      10,
+      0x647d59,
+      0x8da77e
+    );
     grid.position.y = 0;
     scene.add(grid);
 
-    // Kartenbegrenzung
+    // Begrenzung der Karte
     const boundary = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(10000, 2, 10000)),
+      new THREE.EdgesGeometry(
+        new THREE.BoxGeometry(mapSize, 2, mapSize)
+      ),
       new THREE.LineBasicMaterial({ color: 0x34573d })
     );
     boundary.position.y = 0;
     scene.add(boundary);
 
-    // Schwarze Landebahn in der Mitte der Karte
+    // Seen
+    const waterMaterial = new THREE.MeshStandardMaterial({
+      color: 0x278fc2,
+      roughness: 0.3,
+      metalness: 0.1
+    });
+
+    function addLake(x, z, width, length) {
+      const lake = new THREE.Mesh(
+        new THREE.CircleGeometry(1, 48),
+        waterMaterial
+      );
+      lake.rotation.x = -Math.PI / 2;
+      lake.scale.set(width / 2, length / 2, 1);
+      lake.position.set(x, 0.03, z);
+      scene.add(lake);
+    }
+
+    addLake(-1500, -1200, 900, 600);
+    addLake(1800, 900, 1200, 700);
+    addLake(-2700, 2600, 700, 1100);
+
+    // Geschwungener Fluss
+    function addRiver(points, width) {
+      const curve = new THREE.CatmullRomCurve3(
+        points.map(([x, z]) => new THREE.Vector3(x, 0, z))
+      );
+
+      const vertices = [];
+      const indices = [];
+      const steps = 120;
+
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const point = curve.getPoint(t);
+        const tangent = curve.getTangent(t);
+        const side = new THREE.Vector3(-tangent.z, 0, tangent.x)
+          .normalize()
+          .multiplyScalar(width / 2);
+
+        vertices.push(
+          point.x - side.x, 0.04, point.z - side.z,
+          point.x + side.x, 0.04, point.z + side.z
+        );
+      }
+
+      for (let i = 0; i < steps; i++) {
+        const a = i * 2;
+        indices.push(a, a + 1, a + 2);
+        indices.push(a + 1, a + 3, a + 2);
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(vertices, 3)
+      );
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+
+      const river = new THREE.Mesh(geometry, waterMaterial);
+      scene.add(river);
+    }
+
+    addRiver([
+      [-4500, 3000],
+      [-3000, 2200],
+      [-1800, 2500],
+      [-500, 1200],
+      [900, 800],
+      [2200, -400],
+      [4200, -1000]
+    ], 140);
+
+    // Schwarze Landebahn
     const runway = new THREE.Mesh(
       new THREE.PlaneGeometry(90, 1800),
       new THREE.MeshStandardMaterial({
@@ -196,11 +275,13 @@
       })
     );
     runway.rotation.x = -Math.PI / 2;
-    runway.position.set(0, 0.05, 0);
+    runway.position.set(0, 0.06, 0);
     scene.add(runway);
 
-    // Weiße Mittellinien
-    const markingMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    // Mittellinie
+    const markingMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff
+    });
 
     for (let z = -800; z <= 800; z += 100) {
       const stripe = new THREE.Mesh(
@@ -208,11 +289,11 @@
         markingMaterial
       );
       stripe.rotation.x = -Math.PI / 2;
-      stripe.position.set(0, 0.08, z);
+      stripe.position.set(0, 0.09, z);
       scene.add(stripe);
     }
 
-    // Weiße Schwellenmarkierungen an beiden Enden
+    // Schwellenmarkierungen
     for (const endZ of [-850, 850]) {
       for (let x = -30; x <= 30; x += 12) {
         const bar = new THREE.Mesh(
@@ -220,7 +301,7 @@
           markingMaterial
         );
         bar.rotation.x = -Math.PI / 2;
-        bar.position.set(x, 0.09, endZ);
+        bar.position.set(x, 0.1, endZ);
         scene.add(bar);
       }
     }
@@ -252,18 +333,17 @@
       roof.position.set(x, height + 0.5, z);
       scene.add(roof);
 
-      // Einfache Fassadenlinien
-      const lineMaterial = new THREE.MeshBasicMaterial({
+      const frameMaterial = new THREE.MeshBasicMaterial({
         color: 0xd8f5ff
       });
 
       for (let dx = -width / 2 + 10; dx < width / 2; dx += 20) {
-        const line = new THREE.Mesh(
+        const frame = new THREE.Mesh(
           new THREE.BoxGeometry(0.6, height, 0.25),
-          lineMaterial
+          frameMaterial
         );
-        line.position.set(x + dx, height / 2, z - depth / 2 - 0.2);
-        scene.add(line);
+        frame.position.set(x + dx, height / 2, z - depth / 2 - 0.2);
+        scene.add(frame);
       }
     }
 
@@ -273,7 +353,7 @@
     addBuilding(-420, -100, 75, 60, 85);
     addBuilding(330, 180, 110, 65, 95);
 
-    // Bäume aus Stamm und Kugelkrone
+    // Bäume
     const trunkMaterial = new THREE.MeshStandardMaterial({
       color: 0x704629
     });
@@ -286,7 +366,12 @@
 
     function addTree(x, z, size = 1) {
       const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.1 * size, 1.5 * size, 9 * size, 7),
+        new THREE.CylinderGeometry(
+          1.1 * size,
+          1.5 * size,
+          9 * size,
+          7
+        ),
         trunkMaterial
       );
       trunk.position.set(x, 4.5 * size, z);
@@ -300,16 +385,16 @@
       scene.add(crown);
     }
 
-    // Bäume in Gruppen abseits der Landebahn
-    for (let i = 0; i < 45; i++) {
+    // Bäume verteilt auf der Karte, aber abseits der Landebahn
+    for (let i = 0; i < 75; i++) {
       const side = Math.random() < 0.5 ? -1 : 1;
-      const x = side * (180 + Math.random() * 900);
-      const z = -900 + Math.random() * 1800;
+      const x = side * (180 + Math.random() * 1500);
+      const z = -2000 + Math.random() * 4000;
       const size = 0.7 + Math.random() * 0.8;
       addTree(x, z, size);
     }
 
-    // Flugzeug aus einfachen 3D-Formen
+    // Flugzeugmodell. Die Nase zeigt lokal in Richtung -Z.
     const plane = new THREE.Group();
 
     const whiteMaterial = new THREE.MeshStandardMaterial({
@@ -355,11 +440,10 @@
     propeller.position.z = -6.2;
     plane.add(propeller);
 
-    // Start über der Mitte der Karte
     plane.position.set(0, 300, 0);
     scene.add(plane);
 
-    // Tastatur
+    // Tastatursteuerung
     const keys = {};
 
     document.addEventListener("keydown", (event) => {
@@ -382,7 +466,7 @@
       throttleOutput.textContent = throttleInput.value;
     });
 
-    // Lenkrad: links/rechts für Kurven, hoch/runter für Nicken
+    // Lenkrad: horizontal = drehen, vertikal = steigen/sinken
     const wheel = document.querySelector("#lenkrad");
     let wheelSteer = 0;
     let wheelPitch = 0;
@@ -398,7 +482,7 @@
         1
       );
 
-      // Ziehen nach oben: Nase hoch; nach unten: Nase runter
+      // Nach oben ziehen hebt die Nase, nach unten ziehen senkt sie.
       wheelPitch = THREE.MathUtils.clamp(
         (centerY - event.clientY) / 35,
         -1,
@@ -428,12 +512,17 @@
     wheel.addEventListener("pointerup", releaseWheel);
     wheel.addEventListener("pointercancel", releaseWheel);
 
-    // Vereinfachte Flugwerte
+    // Flugzustand
     let speed = 0;
     let heading = 0;
     let pitch = 0;
 
     const clock = new THREE.Clock();
+    const forward = new THREE.Vector3();
+    const cameraOffset = new THREE.Vector3();
+    const desiredCameraPosition = new THREE.Vector3();
+    const cameraTarget = new THREE.Vector3();
+    const worldUp = new THREE.Vector3(0, 1, 0);
 
     function animate() {
       requestAnimationFrame(animate);
@@ -441,11 +530,11 @@
       const dt = Math.min(clock.getDelta(), 0.05);
       const throttle = Number(throttleInput.value) / 100;
 
-      // Schub ändert die Zielgeschwindigkeit
+      // Schub steuert die Zielgeschwindigkeit.
       const targetSpeed = 35 + throttle * 165;
       speed += (targetSpeed - speed) * dt * 0.18;
 
-      // Lenkrad oder Tastatur für die Richtung
+      // Kurs: Lenkrad oder Tastatur.
       const keyboardTurn =
         (keys["d"] || keys["arrowright"] ? 1 : 0) -
         (keys["a"] || keys["arrowleft"] ? 1 : 0);
@@ -453,7 +542,7 @@
       const turn = wheelSteer !== 0 ? wheelSteer : keyboardTurn;
       heading -= turn * dt * 0.65;
 
-      // Lenkrad-Neigung oder W/S für die Höhe
+      // Nickwinkel: Lenkrad oder W/S beziehungsweise Pfeiltasten.
       const keyboardPitch =
         (keys["w"] || keys["arrowup"] ? 1 : 0) -
         (keys["s"] || keys["arrowdown"] ? 1 : 0);
@@ -464,31 +553,28 @@
       pitch *= 1 - dt * 0.25;
       pitch = THREE.MathUtils.clamp(pitch, -0.65, 0.65);
 
-      // Flugrichtung aus Kurs und Nickwinkel berechnen
-      const forward = new THREE.Vector3(
-        -Math.sin(heading) * Math.cos(pitch),
-        Math.sin(pitch),
-        -Math.cos(heading) * Math.cos(pitch)
-      );
-
-      plane.position.addScaledVector(forward, speed * dt);
-
-      // Flugzeug neigt sich beim Kurvenflug
+      // Flugzeug ausrichten.
       plane.rotation.order = "YXZ";
       plane.rotation.y = heading;
       plane.rotation.x = -pitch;
       plane.rotation.z = -turn * 0.35;
 
+      // Tatsächliche Vorwärtsachse des ausgerichteten Flugzeugs benutzen.
+      // So fliegt es entlang seiner aktuellen Modell-Ausrichtung.
+      plane.updateMatrixWorld(true);
+      forward.set(0, 0, -1).applyQuaternion(plane.quaternion).normalize();
+      plane.position.addScaledVector(forward, speed * dt);
+
       propeller.rotation.z += 30 * dt * (0.2 + throttle);
 
-      // Boden nicht durchfliegen
+      // Nicht unter den Boden fliegen.
       if (plane.position.y < 5) {
         plane.position.y = 5;
         pitch = Math.max(0, pitch);
       }
 
-      // Innerhalb der 10 × 10 km Karte bleiben
-      const edge = 5000;
+      // Innerhalb der 10 × 10 km Karte bleiben.
+      const edge = mapSize / 2;
       plane.position.x = THREE.MathUtils.clamp(
         plane.position.x,
         -edge,
@@ -500,21 +586,29 @@
         edge
       );
 
-      // Kamera folgt dem Flugzeug von hinten und oben
-      const cameraOffset = new THREE.Vector3(0, 45, 110);
-      cameraOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), heading);
+      // Kamera sitzt hinter und über dem Flugzeug.
+      // Der Offset wird mit der Flugzeugausrichtung mitgedreht,
+      // dadurch folgt die Kamera auch dem Nicken.
+      cameraOffset
+        .set(0, 45, 110)
+        .applyQuaternion(plane.quaternion);
 
-      const desiredCameraPosition = plane.position.clone().add(cameraOffset);
+      desiredCameraPosition
+        .copy(plane.position)
+        .add(cameraOffset);
+
       camera.position.lerp(
         desiredCameraPosition,
         1 - Math.exp(-3 * dt)
       );
 
-      camera.lookAt(
-        plane.position.x,
-        plane.position.y + 8,
-        plane.position.z - 60
-      );
+      // Blickpunkt liegt vor dem Flugzeug auf seiner Flugrichtung.
+      cameraTarget
+        .copy(plane.position)
+        .addScaledVector(forward, 90)
+        .addScaledVector(worldUp, 8);
+
+      camera.lookAt(cameraTarget);
 
       // Anzeigen aktualisieren
       document.querySelector("#speed").textContent =
