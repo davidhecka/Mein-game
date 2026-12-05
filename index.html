@@ -2,163 +2,178 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Mein kleines Café</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Flug zum Flughafen</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
     body {
       margin: 0;
+      background: #dff4ff;
+      color: #17324d;
       font-family: Arial, sans-serif;
-      color: #29251f;
-      background: #fffaf3;
-    }
-
-    header {
-      padding: 20px 8%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: #fff;
-    }
-
-    .logo {
-      font-size: 1.4rem;
-      font-weight: bold;
-      color: #8b4c32;
-    }
-
-    nav a {
-      margin-left: 20px;
-      color: #29251f;
-      text-decoration: none;
-    }
-
-    .hero {
-      min-height: 70vh;
-      padding: 80px 8%;
-      display: grid;
-      place-content: center;
       text-align: center;
-      background: linear-gradient(135deg, #f4d6b8, #fff1dc);
     }
 
-    .hero h1 {
-      margin-bottom: 12px;
-      font-size: clamp(2.5rem, 7vw, 5rem);
+    h1 { margin: 16px 0 6px; }
+    p { margin: 6px 12px 12px; }
+
+    canvas {
+      display: block;
+      margin: 0 auto;
+      max-width: 96vw;
+      border: 3px solid #17324d;
+      border-radius: 10px;
+      background: #a8ddf5;
     }
 
-    .hero p {
-      max-width: 550px;
-      margin: 0 auto 28px;
-      font-size: 1.15rem;
-      line-height: 1.6;
-    }
-
-    .button {
-      display: inline-block;
-      padding: 13px 22px;
+    button {
+      margin: 12px;
+      padding: 10px 18px;
+      border: 0;
       border-radius: 8px;
-      background: #8b4c32;
+      background: #176b87;
       color: white;
-      text-decoration: none;
-    }
-
-    section {
-      padding: 65px 8%;
-      text-align: center;
-    }
-
-    .menu {
-      display: flex;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 18px;
-      margin-top: 28px;
-    }
-
-    .item {
-      width: 220px;
-      padding: 22px;
-      border-radius: 12px;
-      background: white;
-      box-shadow: 0 4px 16px #00000012;
-    }
-
-    footer {
-      padding: 24px;
-      text-align: center;
-      background: #29251f;
-      color: white;
-    }
-
-    @media (max-width: 600px) {
-      header {
-        align-items: flex-start;
-        flex-direction: column;
-        gap: 14px;
-      }
-
-      nav a {
-        margin: 0 14px 0 0;
-      }
+      font-size: 1rem;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="logo">Kaffeekännchen</div>
-    <nav>
-      <a href="#ueber-uns">Über uns</a>
-      <a href="#karte">Speisekarte</a>
-      <a href="#kontakt">Kontakt</a>
-    </nav>
-  </header>
+  <h1>Flug zum Flughafen ✈️</h1>
+  <p>Weiche den Personen aus und erreiche den Flughafen. Steuerung: Pfeiltasten oder WASD.</p>
+  <canvas id="spiel" width="800" height="450"></canvas>
+  <button id="neustart">Neues Spiel</button>
 
-  <main>
-    <section class="hero">
-      <h1>Guter Kaffee. Gute Zeit.</h1>
-      <p>Dein gemütlicher Ort für frisch gebrühten Kaffee, hausgemachten Kuchen und eine kleine Auszeit vom Alltag.</p>
-      <a class="button" href="#karte">Unsere Karte ansehen</a>
-    </section>
+  <script>
+    const canvas = document.querySelector("#spiel");
+    const ctx = canvas.getContext("2d");
 
-    <section id="ueber-uns">
-      <h2>Willkommen bei uns</h2>
-      <p>Wir servieren Kaffee mit Liebe und backen jeden Morgen frisch.</p>
-    </section>
+    const plane = { x: 70, y: 210, size: 24, speed: 4 };
+    const keys = {};
+    let people = [];
+    let money = 0;
+    let gameOver = false;
+    let won = false;
+    let frame = 0;
 
-    <section id="karte">
-      <h2>Beliebt auf unserer Karte</h2>
-      <div class="menu">
-        <article class="item">
-          <h3>Cappuccino</h3>
-          <p>Kräftiger Espresso mit cremigem Milchschaum.</p>
-          <strong>3,50 €</strong>
-        </article>
-        <article class="item">
-          <h3>Apfelkuchen</h3>
-          <p>Hausgemacht, mit Äpfeln aus der Region.</p>
-          <strong>4,20 €</strong>
-        </article>
-        <article class="item">
-          <h3>Chai Latte</h3>
-          <p>Würziger Tee mit aufgeschäumter Milch.</p>
-          <strong>4,00 €</strong>
-        </article>
-      </div>
-    </section>
+    function neuesSpiel() {
+      plane.x = 70;
+      plane.y = 210;
+      people = [];
+      money = 0;
+      frame = 0;
+      gameOver = false;
+      won = false;
+      zeichnen();
+    }
 
-    <section id="kontakt">
-      <h2>Komm vorbei</h2>
-      <p>Musterstraße 12 · 12345 Musterstadt</p>
-      <p>Dienstag–Sonntag, 9–18 Uhr</p>
-    </section>
-  </main>
+    document.addEventListener("keydown", e => {
+      keys[e.key.toLowerCase()] = true;
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+        e.preventDefault();
+      }
+    });
 
-  <footer>
-    © 2026 Kaffeekännchen
-  </footer>
+    document.addEventListener("keyup", e => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    document.querySelector("#neustart").addEventListener("click", neuesSpiel);
+
+    function zeichnen() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Wolken
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      [[150, 75], [360, 130], [570, 65]].forEach(([x, y]) => {
+        ctx.beginPath();
+        ctx.arc(x, y, 24, 0, Math.PI * 2);
+        ctx.arc(x + 25, y - 8, 30, 0, Math.PI * 2);
+        ctx.arc(x + 52, y, 22, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Zielflughafen
+      ctx.fillStyle = "#4b9b63";
+      ctx.fillRect(690, 0, 110, 450);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(735, 35, 8, 380);
+      for (let y = 45; y < 410; y += 55) {
+        ctx.fillRect(728, y, 22, 28);
+      }
+      ctx.fillStyle = "#17324d";
+      ctx.font = "16px Arial";
+      ctx.fillText("FLUGHAFEN", 696, 25);
+
+      // Personen als harmlose Hindernisse
+      for (const person of people) {
+        ctx.font = "26px Arial";
+        ctx.fillText("🧍", person.x, person.y);
+      }
+
+      // Flugzeug
+      ctx.font = "34px Arial";
+      ctx.fillText("✈️", plane.x - 10, plane.y + 11);
+
+      // Anzeige
+      ctx.fillStyle = "#17324d";
+      ctx.font = "bold 20px Arial";
+      ctx.fillText("Spielgeld: " + money + " €", 18, 30);
+
+      if (gameOver || won) {
+        ctx.fillStyle = "rgba(15, 35, 50, 0.78)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "white";
+        ctx.textAlign = "center";
+        ctx.font = "bold 36px Arial";
+        ctx.fillText(won ? "Geschafft! ✈️" : "Ups! Versuch es nochmal.", 400, 205);
+        ctx.font = "22px Arial";
+        ctx.fillText(won ? "Du bekommst 500 € Spielgeld!" : "Drücke „Neues Spiel“ zum Neustarten.", 400, 245);
+        ctx.textAlign = "left";
+      }
+    }
+
+    function spielSchritt() {
+      if (gameOver || won) return;
+
+      if (keys["arrowup"] || keys["w"]) plane.y -= plane.speed;
+      if (keys["arrowdown"] || keys["s"]) plane.y += plane.speed;
+      if (keys["arrowleft"] || keys["a"]) plane.x -= plane.speed;
+      if (keys["arrowright"] || keys["d"]) plane.x += plane.speed;
+
+      plane.x = Math.max(0, Math.min(canvas.width - 30, plane.x));
+      plane.y = Math.max(35, Math.min(canvas.height - 10, plane.y));
+
+      frame++;
+      if (frame % 55 === 0) {
+        people.push({
+          x: 180 + Math.random() * 460,
+          y: 55 + Math.random() * 340
+        });
+      }
+
+      for (const person of people) {
+        const dx = plane.x + 8 - person.x;
+        const dy = plane.y - person.y;
+        if (Math.hypot(dx, dy) < 28) gameOver = true;
+      }
+
+      people = people.filter(person => person.x > 0);
+
+      if (plane.x > 680) {
+        won = true;
+        money += 500;
+      }
+
+      zeichnen();
+      requestAnimationFrame(spielSchritt);
+    }
+
+    function starten() {
+      zeichnen();
+      requestAnimationFrame(spielSchritt);
+    }
+
+    starten();
+  </script>
 </body>
 </html>
