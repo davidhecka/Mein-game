@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mein kleines Café</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: #29251f;
+      background: #fffaf3;
+    }
+
+    header {
+      padding: 20px 8%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #fff;
+    }
+
+    .logo {
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #8b4c32;
+    }
+
+    nav a {
+      margin-left: 20px;
+      color: #29251f;
+      text-decoration: none;
+    }
+
+    .hero {
+      min-height: 70vh;
+      padding: 80px 8%;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      background: linear-gradient(135deg, #f4d6b8, #fff1dc);
+    }
+
+    .hero h1 {
+      margin-bottom: 12px;
+      font-size: clamp(2.5rem, 7vw, 5rem);
+    }
+
+    .hero p {
+      max-width: 550px;
+      margin: 0 auto 28px;
+      font-size: 1.15rem;
+      line-height: 1.6;
+    }
+
+    .button {
+      display: inline-block;
+      padding: 13px 22px;
+      border-radius: 8px;
+      background: #8b4c32;
+      color: white;
+      text-decoration: none;
+    }
+
+    section {
+      padding: 65px 8%;
+      text-align: center;
+    }
+
+    .menu {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 18px;
+      margin-top: 28px;
+    }
+
+    .item {
+      width: 220px;
+      padding: 22px;
+      border-radius: 12px;
+      background: white;
+      box-shadow: 0 4px 16px #00000012;
+    }
+
+    footer {
+      padding: 24px;
+      text-align: center;
+      background: #29251f;
+      color: white;
+    }
+
+    @media (max-width: 600px) {
+      header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      nav a {
+        margin: 0 14px 0 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">Kaffeekännchen</div>
+    <nav>
+      <a href="#ueber-uns">Über uns</a>
+      <a href="#karte">Speisekarte</a>
+      <a href="#kontakt">Kontakt</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Guter Kaffee. Gute Zeit.</h1>
+      <p>Dein gemütlicher Ort für frisch gebrühten Kaffee, hausgemachten Kuchen und eine kleine Auszeit vom Alltag.</p>
+      <a class="button" href="#karte">Unsere Karte ansehen</a>
+    </section>
+
+    <section id="ueber-uns">
+      <h2>Willkommen bei uns</h2>
+      <p>Wir servieren Kaffee mit Liebe und backen jeden Morgen frisch.</p>
+    </section>
+
+    <section id="karte">
+      <h2>Beliebt auf unserer Karte</h2>
+      <div class="menu">
+        <article class="item">
+          <h3>Cappuccino</h3>
+          <p>Kräftiger Espresso mit cremigem Milchschaum.</p>
+          <strong>3,50 €</strong>
+        </article>
+        <article class="item">
+          <h3>Apfelkuchen</h3>
+          <p>Hausgemacht, mit Äpfeln aus der Region.</p>
+          <strong>4,20 €</strong>
+        </article>
+        <article class="item">
+          <h3>Chai Latte</h3>
+          <p>Würziger Tee mit aufgeschäumter Milch.</p>
+          <strong>4,00 €</strong>
+        </article>
+      </div>
+    </section>
+
+    <section id="kontakt">
+      <h2>Komm vorbei</h2>
+      <p>Musterstraße 12 · 12345 Musterstadt</p>
+      <p>Dienstag–Sonntag, 9–18 Uhr</p>
+    </section>
+  </main>
+
+  <footer>
+    © 2026 Kaffeekännchen
+  </footer>
+</body>
+</html>
